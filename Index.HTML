@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NARU MORARU — Musik, die du nicht nur hörst, sondern auch spürst</title>
+  <style>
+    :root {
+      --bg: #07080a;
+      --panel: rgba(38, 40, 46, 0.56);
+      --panel-strong: rgba(28, 30, 35, 0.74);
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f6;
+      --muted: #b3b8c2;
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.22);
+      --high: #f8fafc;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background:
+        radial-gradient(circle at 20% 15%, rgba(239, 68, 68, 0.14), transparent 45%),
+        radial-gradient(circle at 85% 75%, rgba(255, 255, 255, 0.06), transparent 50%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    #waveCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(20, 22, 26, 0.72);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+    }
+
+    .brand { font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+    .nav-links { display: flex; gap: 14px; color: var(--muted); }
+    .nav-links a { color: inherit; text-decoration: none; }
+    .nav-links a:hover { color: var(--text); }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 32px 20px 96px;
+      display: grid;
+      gap: 22px;
+    }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.04; margin-bottom: 12px; }
+    .sub { color: var(--muted); font-size: 0.98rem; line-height: 1.55; max-width: 68ch; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; align-items: center; }
+
+    button, a.link-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:hover, a.link-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+    button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+    .top-bass-box {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: 16px;
+      background: var(--panel-strong);
+      border: 1px solid var(--border);
+      display: grid;
+      gap: 12px;
+    }
+
+    .top-bass-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 0.92rem; }
+    .sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    label.range-lbl { display: grid; gap: 6px; font-size: 0.86rem; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    .meter { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+    .meter-bar { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-top: 6px; }
+    .meter-fill-bass { height: 100%; width: 0%; background: var(--accent); }
+    .meter-fill-high { height: 100%; width: 0%; background: var(--high); }
+
+    .socials { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chip {
+      font-size: 0.82rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+    }
+
+    .email-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+    .email-val {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(15, 16, 20, 0.72);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="waveCanvas"></canvas>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">NARU MORARU</div>
+      <nav class="nav-links">
+        <a href="#bass">Bass-Test</a>
+        <a href="#musik">Musik</a>
+        <a href="#kontakt">Kontakt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card" id="bass">
+      <div class="eyebrow">Dark Rap / Psychological Trap</div>
+      <h1>Musik, die du nicht nur hörst, sondern auch spürst.</h1>
+      <p class="sub">
+        Teste den Bass direkt oben oder schau auf meinen Kanälen vorbei.
+      </p>
+
+      <div class="row">
+        <button id="toneBtn">Bass-Test: Aus</button>
+        <button id="sweepBtn">Auto-Sweep 100→20 Hz</button>
+      </div>
+
+      <div class="top-bass-box">
+        <div class="top-bass-head">
+          <strong>Bass-Test Konsole</strong>
+          <span>Frequenz: <strong id="hzVal">40</strong> Hz · Pegel: <strong id="gainVal">6</strong>%</span>
+        </div>
+        <div class="sliders">
+          <label class="range-lbl">
+            <span>100 Hz ← → 20 Hz</span>
+            <input type="range" id="hzRange" min="20" max="100" value="40" />
+          </label>
+          <label class="range-lbl">
+            <span>Pegel (Safe-Limit 1–20%)</span>
+            <input type="range" id="gainRange" min="1" max="20" value="6" />
+          </label>
+        </div>
+        <div class="row" style="margin-top: 4px;">
+          <button class="preset" data-hz="100">100 Hz</button>
+          <button class="preset" data-hz="60">60 Hz</button>
+          <button class="preset active" data-hz="40">40 Hz</button>
+          <button class="preset" data-hz="20">20 Hz</button>
+        </div>
+      </div>
+
+      <div class="meter">
+        <div>
+          <small style="color: var(--muted);">Bass-Reaktion</small>
+          <div class="meter-bar"><div class="meter-fill-bass" id="bassFill"></div></div>
+        </div>
+        <div>
+          <small style="color: var(--muted);">Stimme / Höhen</small>
+          <div class="meter-bar"><div class="meter-fill-high" id="highFill"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="musik">
+      <div class="eyebrow">Musik &amp; Kanäle</div>
+      <p class="sub">
+        Hier sind mal ein paar meiner Songs und Kanäle — klick einfach auf YouTube, TikTok oder Instagram, um direkt reinzuhören.
+      </p>
+
+      <div class="socials">
+        <a class="link-btn" href="https://youtu.be/HyUMSCYHSO4?is=4729jzUMSIq5i0oV" target="_blank" rel="noopener noreferrer">YouTube</a>
+        <a class="link-btn" href="https://vm.tiktok.com/YGWaTBkkw/" target="_blank" rel="noopener noreferrer">TikTok</a>
+        <a class="link-btn" href="https://www.instagram.com/reel/DhIwy5At44z/?bqrl=MTU5cXBjZHBtem1yaA==" target="_blank" rel="noopener noreferrer">Instagram</a>
+      </div>
+    </section>
+
+    <section class="card" id="kontakt">
+      <div class="eyebrow">Kontakt &amp; Kooperationen</div>
+      <p class="sub">
+        Leute, schreibt mir gerne, wenn ihr etwas auf dem Herzen habt, Feedback geben wollt oder Interesse an einer Kooperation habt. Auch für Geburtstage oder Feiern mach ich euch einen Song (z. B. fröhlich, Techno, Trap oder Rap) und schicke ihn euch per E-Mail zurück.
+      </p>
+      <div class="chips">
+        <span class="chip">Offenes Ohr</span>
+        <span class="chip">Kooperationen</span>
+        <span class="chip">Geburtstage &amp; Feiern</span>
+        <span class="chip">Techno · Trap · Rap</span>
+      </div>
+      <div class="email-box">
+        <span class="email-val" id="emailText">narumoraru@gmail.com</span>
+        <button id="copyEmail">Kopieren</button>
+        <a class="link-btn" href="mailto:narumoraru@gmail.com">E-Mail öffnen</a>
+      </div>
+      <p class="sub" id="copyStatus" style="font-size: 0.85rem; margin-top: 8px;"></p>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("waveCanvas");
+    const ctx = canvas.getContext("2d");
+    const toneBtn = document.getElementById("toneBtn");
+    const sweepBtn = document.getElementById("sweepBtn");
+    const hzRange = document.getElementById("hzRange");
+    const gainRange = document.getElementById("gainRange");
+    const hzVal = document.getElementById("hzVal");
+    const gainVal = document.getElementById("gainVal");
+    const bassFill = document.getElementById("bassFill");
+    const highFill = document.getElementById("highFill");
+
+    let audioCtx = null, analyser = null, dataArray = null;
+    let osc = null, oscGain = null, toneOn = false, sweepTimer = null;
+    let targetHz = 40, toneLevel = 6;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    async function ensureCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.84;
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+      }
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+    }
+
+    function setHz(v) {
+      targetHz = Math.max(20, Math.min(100, Number(v)));
+      hzRange.value = targetHz;
+      hzVal.textContent = targetHz;
+      document.querySelectorAll(".preset").forEach(p => p.classList.toggle("active", Number(p.dataset.hz) === targetHz));
+      if (osc && audioCtx) osc.frequency.setTargetAtTime(targetHz, audioCtx.currentTime, 0.03);
+      if (toneOn) toneBtn.textContent = `Bass-Test: An (${targetHz} Hz)`;
+    }
+
+    function stopSweep() {
+      if (sweepTimer) { clearInterval(sweepTimer); sweepTimer = null; }
+      sweepBtn.classList.remove("active");
+      sweepBtn.textContent = "Auto-Sweep 100→20 Hz";
+    }
+
+    function stopTone() {
+      stopSweep();
+      toneOn = false;
+      if (osc) { try { osc.stop(); osc.disconnect(); } catch {} osc = null; }
+      if (oscGain) { try { oscGain.disconnect(); } catch {} oscGain = null; }
+      toneBtn.textContent = "Bass-Test: Aus";
+      toneBtn.classList.remove("active");
+    }
+
+    async function startTone() {
+      stopTone();
+      await ensureCtx();
+      const now = audioCtx.currentTime;
+      osc = audioCtx.createOscillator();
+      oscGain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(targetHz, now);
+      oscGain.gain.setValueAtTime(0.0001, now);
+      oscGain.gain.exponentialRampToValueAtTime(Math.max(0.002, (toneLevel / 20) * 0.14), now + 0.05);
+      osc.connect(oscGain);
+      oscGain.connect(analyser);
+      oscGain.connect(audioCtx.destination);
+      osc.start(now);
+      toneOn = true;
+      toneBtn.textContent = `Bass-Test: An (${targetHz} Hz)`;
+      toneBtn.classList.add("active");
+    }
+
+    toneBtn.addEventListener("click", () => (toneOn ? stopTone() : startTone()));
+    hzRange.addEventListener("input", () => { stopSweep(); setHz(hzRange.value); });
+    gainRange.addEventListener("input", () => {
+      toneLevel = Math.max(1, Math.min(20, Number(gainRange.value)));
+      gainVal.textContent = toneLevel;
+      if (oscGain && audioCtx) oscGain.gain.setTargetAtTime((toneLevel / 20) * 0.14, audioCtx.currentTime, 0.03);
+    });
+    document.querySelectorAll(".preset").forEach(btn => btn.addEventListener("click", () => { stopSweep(); setHz(btn.dataset.hz); }));
+    sweepBtn.addEventListener("click", async () => {
+      if (sweepTimer) { stopSweep(); return; }
+      if (!toneOn) await startTone();
+      let cur = 100;
+      setHz(cur);
+      sweepBtn.classList.add("active");
+      sweepBtn.textContent = "Sweep stoppen";
+      sweepTimer = setInterval(() => { cur = cur <= 20 ? 100 : cur - 1; setHz(cur); }, 110);
+    });
+
+    document.getElementById("copyEmail").addEventListener("click", async () => {
+      const mail = document.getElementById("emailText").textContent;
+      const copyStatus = document.getElementById("copyStatus");
+      try { await navigator.clipboard.writeText(mail); copyStatus.textContent = "Kopiert: " + mail; }
+      catch { copyStatus.textContent = "Bitte manuell kopieren: " + mail; }
+    });
+
+    let phase = 0, lastTime = performance.now();
+    function draw(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const w = window.innerWidth, h = window.innerHeight, midY = h * 0.52;
+      ctx.clearRect(0, 0, w, h);
+
+      let bass = 0, voice = 0;
+      if (toneOn && analyser && dataArray) {
+        analyser.getByteFrequencyData(dataArray);
+        bass = dataArray.slice(0, 12).reduce((a, b) => a + b, 0) / 12 / 255;
+      }
+
+      bassFill.style.width = `${Math.min(100, Math.round(bass * 180))}%`;
+      highFill.style.width = `${Math.min(100, Math.round(voice * 230))}%`;
+      phase += dt * (0.6 + bass * 3.2);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.shadowColor = "rgba(239, 68, 68, 0.7)";
+      ctx.shadowBlur = 12 + bass * 24;
+      ctx.strokeStyle = `rgba(239, 68, 68, ${0.28 + bass * 0.72})`;
+      ctx.lineWidth = 2.5 + bass * 2.5;
+      const bassAmp = 2 + bass * 130;
+      for (let x = 0; x <= w; x += 6) {
+        const y = midY + Math.sin(x * 0.0085 + phase * 1.4) * bassAmp;
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.shadowColor = "rgba(248, 250, 252, 0.45)";
+      ctx.shadowBlur = 8 + voice * 18;
+      ctx.strokeStyle = `rgba(248, 250, 252, ${0.22 + voice * 0.7})`;
+      ctx.lineWidth = 1.6 + voice * 2.0;
+      const voiceAmp = 1.5 + voice * 95;
+      for (let x = 0; x <= w; x += 5) {
+        const y = midY + Math.sin(x * 0.022 - phase * 2.3) * voiceAmp * Math.sin(x * 0.007 + phase * 0.6);
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
